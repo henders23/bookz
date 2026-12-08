@@ -11,8 +11,7 @@ function hash(s) {
 function finish(file, doc) {
   doc.chapters = doc.chapters.filter((c) => c.paragraphs.length);
   if (!doc.chapters.length) throw new Error('No readable text was found in that file.');
-  const size = doc.chapters.reduce((n, c) => n + c.paragraphs.length, 0);
-  doc.id = `u-${hash(`${file.name}|${file.size}|${size}`)}`;
+  doc.id = `u-${hash(`${file.name}|${file.size}`)}`;
   doc.title = doc.title || file.name.replace(/\.[^.]+$/, '');
   doc.uploaded = true;
   return doc;
@@ -194,15 +193,54 @@ async function parseDocx(file) {
 
 // ---------- PDF ----------
 
+const ROMAN = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+function romanValue(s) {
+  let total = 0;
+  const t = s.toLowerCase();
+  for (let i = 0; i < t.length; i++) {
+    const v = ROMAN[t[i]];
+    total += v < (ROMAN[t[i + 1]] || 0) ? -v : v;
+  }
+  return total;
+}
+
+/**
+ * A line at the top or bottom of a page that carries the printed page number: "3", "- 3 -", "xii",
+ * or a running header with the number at one end ("THE HERO 3", "4 PROLOGUE").
+ * Returns { num, roman, rest } or null.
+ */
+function pageNumberIn(text) {
+  const t = text.trim();
+  let m = t.match(/^[-–—·\s]*(\d{1,4})[-–—·\s]*$/);
+  if (m) return { num: Number(m[1]), rest: '' };
+  m = t.match(/^[-–—·\s]*([ivxlcdm]{1,7})[-–—·\s]*$/i);
+  if (m && romanValue(m[1]) > 0) return { roman: m[1].toLowerCase(), rest: '' };
+  if (t.length <= 70) {
+    m = t.match(/^(\d{1,4})\s+(\D.*)$/) || t.match(/^(\D.*?)\s+(\d{1,4})$/);
+    if (m) return /^\d/.test(m[1]) ? { num: Number(m[1]), rest: m[2] } : { num: Number(m[2]), rest: m[1] };
+  }
+  return null;
+}
+
+const headerKey = (text) => text.toLowerCase().replace(/\d+/g, '').replace(/[^a-z]+/g, ' ').trim();
+
+function tidyPdfText(s) {
+  return clean(s)
+    .replace(/­/g, '')
+    // Letter-spaced opening words ("W H E T H E R we listen") read as one word.
+    .replace(/\b(?:[A-Z] ){3,}[A-Z]\b/g, (m) => m.replace(/ /g, ''));
+}
+
 async function parsePdf(file) {
   const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
   const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-  const chapters = [];
+
+  // 1. Read every page as lines of text, top to bottom.
+  const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n);
     const { items } = await page.getTextContent();
-    // Group text runs into lines by their vertical position.
     const lines = [];
     for (const it of items) {
       if (!it.str) continue;
@@ -211,6 +249,54 @@ async function parsePdf(file) {
       if (last && Math.abs(last.y - y) < 2) last.text += it.str;
       else lines.push({ y, text: it.str });
     }
+    pages.push({ n, lines: lines.filter((l) => l.text.trim()) });
+  }
+
+  // 2. Find the printed page numbers. Each page offers its first and last lines as candidates; the
+  //    numbering that most pages agree on (PDF page minus printed number) is the real one. This is what
+  //    tells a page number apart from a chapter number sitting alone at the top of a page.
+  const votes = new Map();
+  for (const pg of pages) {
+    pg.edges = [...new Set([0, pg.lines.length - 1])].filter((i) => pg.lines[i]).map((i) => ({ i, found: pageNumberIn(pg.lines[i].text) })).filter((e) => e.found);
+    for (const off of new Set(pg.edges.filter((e) => e.found.num != null).map((e) => pg.n - e.found.num))) {
+      votes.set(off, (votes.get(off) || 0) + 1);
+    }
+  }
+  const withText = pages.filter((pg) => pg.lines.length).length;
+  const [offset, agree] = [...votes.entries()].sort((a, b) => b[1] - a[1])[0] || [null, 0];
+  const numbered = agree >= Math.max(3, withText * 0.1);
+
+  // 3. Take the page-number lines out of the text, and note roman numerals on the pages before page 1.
+  for (const pg of pages) {
+    const drop = new Set();
+    for (const e of pg.edges) {
+      if (numbered && e.found.num != null && pg.n - e.found.num === offset) drop.add(e.i);
+      else if (numbered && e.found.roman && pg.n - offset < 1 && !e.found.rest) {
+        pg.roman = e.found.roman;
+        drop.add(e.i);
+      }
+    }
+    pg.lines = pg.lines.filter((_, i) => !drop.has(i));
+  }
+
+  // 4. Running headers and footers: the same words at the top or bottom of many pages.
+  const seen = new Map();
+  for (const pg of pages) {
+    for (const i of new Set([0, pg.lines.length - 1])) {
+      const key = i >= 0 && pg.lines[i] ? headerKey(pg.lines[i].text) : '';
+      if (key.length >= 4 && pg.lines[i].text.length <= 80) seen.set(key, (seen.get(key) || 0) + 1);
+    }
+  }
+  const repeated = new Set([...seen.entries()].filter(([, c]) => c >= Math.max(4, withText * 0.04)).map(([k]) => k));
+  for (const pg of pages) {
+    if (pg.lines.length > 2 && repeated.has(headerKey(pg.lines.at(-1).text))) pg.lines.pop();
+    if (pg.lines.length > 2 && repeated.has(headerKey(pg.lines[0].text))) pg.lines.shift();
+  }
+
+  // 5. Lines into paragraphs, and pages into sections named by their printed number.
+  const chapters = [];
+  for (const pg of pages) {
+    const { lines } = pg;
     const gaps = lines.slice(1).map((l, i) => Math.abs(lines[i].y - l.y)).filter((g) => g > 0).sort((a, b) => a - b);
     const usual = gaps[Math.floor(gaps.length / 2)] || 12;
     const paragraphs = [];
@@ -218,17 +304,26 @@ async function parsePdf(file) {
     lines.forEach((l, i) => {
       const gap = i ? Math.abs(lines[i - 1].y - l.y) : 0;
       if (current && gap > usual * 1.45) {
-        paragraphs.push(clean(current));
+        paragraphs.push(tidyPdfText(current));
         current = '';
       }
-      current += (current && !current.endsWith('-') ? ' ' : '') + l.text;
+      const next = l.text.trim();
+      if (/[-­‐‑]$/.test(current) && /^[a-z]/.test(next)) current = current.slice(0, -1) + next; // a word broken across lines
+      else current += (current && !/[-‐‑]$/.test(current) ? ' ' : '') + next;
     });
-    if (clean(current)) paragraphs.push(clean(current));
-    chapters.push({ title: `Page ${n}`, paragraphs: paragraphs.filter(Boolean) });
+    if (tidyPdfText(current)) paragraphs.push(tidyPdfText(current));
+    const printed = numbered ? pg.n - offset : pg.n;
+    chapters.push({
+      title: printed >= 1 ? `Page ${printed}` : pg.roman ? `Page ${pg.roman}` : `Front page ${pg.n}`,
+      paragraphs: paragraphs.filter(Boolean),
+      pdfPage: pg.n,
+      ...(printed < 1 ? { front: true } : {}),
+    });
   }
   const info = await pdf.getMetadata().catch(() => null);
   const doc = finish(file, { title: clean(info?.info?.Title || ''), author: clean(info?.info?.Author || ''), chapters });
   doc.unit = 'page';
+  doc.pdfPages = pdf.numPages;
   return doc;
 }
 

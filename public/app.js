@@ -173,8 +173,13 @@ function sortSections(d) {
   for (let i = 0; i < firstReal; i++) extra.add(i);
   // A PDF is one page per section. Its pages are all offered; only the start is suggested.
   if (d.unit === 'page') {
+    // A PDF is one page per section. Pages before printed page 1 are its front matter.
     extra.clear();
-    return { extra, suggested: Math.max(0, d.chapters.findIndex((c) => chapterSize(c) >= 1200)) };
+    d.chapters.forEach((c, i) => { if (c.front) extra.add(i); });
+    if (extra.size === d.chapters.length) extra.clear();
+    const real = (c, i) => !extra.has(i);
+    const first = d.chapters.findIndex((c, i) => real(c, i) && chapterSize(c) >= 600);
+    return { extra, suggested: Math.max(0, first >= 0 ? first : d.chapters.findIndex(real)) };
   }
   if (extra.size === d.chapters.length) extra.clear();
   return { extra, suggested: Math.max(0, d.chapters.findIndex((_, i) => !extra.has(i))) };
@@ -316,7 +321,7 @@ function renderChapter(flashP) {
   const text = $('text');
   const last = doc.chapters.length - 1;
   text.replaceChildren(
-    el('div', { class: 'eyebrow', text: `${pos.ch + 1} of ${doc.chapters.length}` }),
+    el('div', { class: 'eyebrow', text: ch.pdfPage ? `PDF page ${ch.pdfPage} of ${doc.pdfPages || doc.chapters.length}` : `${pos.ch + 1} of ${doc.chapters.length}` }),
     el('h1', { text: ch.title }),
     ...ch.paragraphs.map((p, i) => {
       const table = tableNode(pos.ch, i);

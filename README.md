@@ -74,6 +74,6 @@ The same cases are available on a deployment at `/api/selftest?text=heat&run=thi
 
 - Uploaded texts, highlights, notes and conversations are stored in the student's browser only. There are no accounts and no server-side storage.
 - Export uses the browser's print window; the student chooses "Save as PDF".
-- PDF uploads are read one page per chapter, so the companion can point to a page. Scanned PDFs without a text layer cannot be read.
+- PDF uploads are read one page per section and named by the page number printed in the book ("Page 3"), not the page's position in the file. Printed numbers are worked out from the lines at the top and bottom of each page; pages before page 1 are treated as front matter. Page numbers and running headers are taken out of the text. If a PDF has no consistent printed numbering, pages are named by position. Scanned PDFs without a text layer cannot be read.
 - Word uploads must be `.docx`; headings (Heading 1 to 3) become chapters. Older `.doc` files are not supported.
 - The sample text is Meditations by Marcus Aurelius in Meric Casaubon's 1634 translation, taken from Project Gutenberg eBook 2680. It is in the public domain in the United States.
