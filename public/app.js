@@ -73,15 +73,22 @@ let barShownAt = 0;
 
 // ---------- start page ----------
 
+const SPINE_COLOURS = ['#E8674A', '#FFC53D', '#3D3A8C', '#B9B5EE', '#1B1F3B'];
+
 async function refreshRecent() {
   const docs = (await listDocs()).filter((d) => d.uploaded);
   $('recent').hidden = !docs.length;
   $('recent-list').replaceChildren(
-    ...docs.map((d) =>
-      el('li', {},
-        el('button', { type: 'button', class: 'btn open', text: d.title, onclick: () => openDoc(d) }),
+    ...docs.map((d, i) => {
+      const count = (loadState(d.id).marks || []).filter((m) => m.text).length;
+      return el('li', {},
+        el('button', { type: 'button', class: 'open', onclick: () => openDoc(d) },
+          el('span', { class: 'spine', 'aria-hidden': 'true', style: `background: ${SPINE_COLOURS[i % SPINE_COLOURS.length]}` }),
+          el('span', { class: 'name', text: d.title }),
+          count ? el('span', { class: 'count', text: `${count} highlight${count === 1 ? '' : 's'}` }) : null,
+        ),
         el('button', {
-          type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove ${d.title}`,
+          type: 'button', class: 'remove', text: 'Remove', 'aria-label': `Remove ${d.title}`,
           onclick: async () => {
             if (confirm(`Remove “${d.title}” and its highlights and notes from this browser?`)) {
               await deleteDoc(d.id);
@@ -89,8 +96,8 @@ async function refreshRecent() {
             }
           },
         }),
-      ),
-    ),
+      );
+    }),
   );
 }
 
@@ -231,6 +238,8 @@ function renderChapter(flashP) {
   $('chapter').value = pos.ch;
   $('prev').disabled = pos.ch === 0;
   $('next').disabled = pos.ch === last;
+  $('progress-fill').style.width = `${((pos.ch + 1) / doc.chapters.length) * 100}%`;
+  $('progress').setAttribute('aria-label', `Chapter ${pos.ch + 1} of ${doc.chapters.length}`);
   hideSelBar();
   if (flashP == null) {
     $('text-pane').scrollTop = 0;
@@ -703,9 +712,12 @@ function talkNode(q, current) {
   );
   return el('article', { class: 'talk', 'data-id': q.id },
     el('div', { class: 'talk-head' },
-      q.p != null
-        ? el('button', { type: 'button', class: 'ref', text: `${placeLabel(q.ch, q.p)} →`, 'aria-label': `Go to ${placeLabel(q.ch, q.p)}`, onclick: () => goTo(q.ch, q.p) })
-        : el('span', { class: 'q-tag', text: clip(doc.chapters[q.ch]?.title || '', 40) }),
+      el('div', { class: 'talk-who' },
+        mine ? null : el('span', { class: 'badge', 'aria-hidden': 'true', text: 'B' }),
+        q.p != null
+          ? el('button', { type: 'button', class: 'ref', text: `${placeLabel(q.ch, q.p)} →`, 'aria-label': `Go to ${placeLabel(q.ch, q.p)}`, onclick: () => goTo(q.ch, q.p) })
+          : el('span', { class: 'q-tag', text: clip(doc.chapters[q.ch]?.title || '', 40) }),
+      ),
       menu,
     ),
     mine ? null : el('p', { class: 'talk-say' }, ...renderReply([q.where, q.notice].filter(Boolean).join(' '))),

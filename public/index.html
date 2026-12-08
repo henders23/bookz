@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bookz</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,600&family=Instrument+Sans:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,500&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,14 +14,14 @@
 <div id="start" class="start">
   <main class="start-main">
     <div class="brand-block">
-      <h1 class="brand-title">Bookz</h1>
-      <p class="tagline">Read closely. Get hints, not answers.</p>
+      <h1 class="brand-title">Bookz<span class="dot" aria-hidden="true">.</span></h1>
+      <p class="tagline">Read closely. Talk it through.</p>
     </div>
 
-    <section aria-labelledby="up-title" class="block">
+    <section aria-labelledby="up-title" class="block upload-card">
       <h2 id="up-title">Upload your text</h2>
       <label for="file" id="drop" class="drop">
-        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <span class="drop-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
         <span class="drop-main">Choose a file or drop it here</span>
         <span class="drop-sub">EPUB, PDF, Word (.docx) or plain text</span>
         <input id="file" type="file" accept=".epub,.pdf,.docx,.txt,.md,text/plain,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
@@ -33,16 +33,17 @@
     <section aria-labelledby="sample-title" class="block">
       <h2 id="sample-title">Or start with a sample</h2>
       <div class="card">
-        <div class="card-row">
+        <div class="cover" aria-hidden="true">Medita&shy;tions<i></i></div>
+        <div class="card-body">
           <div>
             <div class="card-title">Meditations</div>
             <div class="card-sub">Marcus Aurelius. Translated by Meric Casaubon, 1634.</div>
           </div>
-          <button type="button" id="open-sample" class="btn btn-outline">Read sample</button>
-        </div>
-        <div class="oa">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
-          <p><strong>Open access.</strong> Copyright expired. Public domain in the United States. Source: Project Gutenberg, eBook 2680.</p>
+          <div class="oa">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
+            <p><strong>Open access.</strong> Copyright expired. Public domain in the United States. Source: Project Gutenberg, eBook 2680.</p>
+          </div>
+          <button type="button" id="open-sample" class="btn btn-solid">Read sample</button>
         </div>
       </div>
     </section>
@@ -54,10 +55,16 @@
   </main>
 
   <aside class="start-side">
-    <h2>How it works</h2>
+    <div class="shelf" aria-hidden="true">
+      <div class="spines">
+        <span class="s1">Meditations</span><span class="s2">Middlemarch</span><span class="s3">On Liberty</span><span class="s4">Frankenstein</span><span class="s5">Walden</span>
+      </div>
+      <div class="shelf-board"></div>
+    </div>
+    <h2 class="sr-only">How it works</h2>
     <ol>
       <li><span class="step">1</span><div><strong>Upload</strong><span>Bring your own text, or use the sample.</span></div></li>
-      <li><span class="step">2</span><div><strong>Read and highlight</strong><span>Mark passages, add notes, ask the companion. It gives hints, never answers.</span></div></li>
+      <li><span class="step">2</span><div><strong>Read and highlight</strong><span>Mark passages, add notes, and talk it through. Ask anything, or let the companion start.</span></div></li>
       <li><span class="step">3</span><div><strong>Export to PDF</strong><span>Take the text, your highlights, or both.</span></div></li>
     </ol>
   </aside>
@@ -82,6 +89,7 @@
       <button type="button" id="export" class="btn btn-solid">Export PDF</button>
     </div>
   </header>
+  <div id="progress" class="progress" role="img" aria-label=""><div id="progress-fill"></div></div>
 
   <div class="panes">
     <main id="text-pane" class="text-pane">
