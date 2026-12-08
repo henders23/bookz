@@ -26,6 +26,10 @@ ANTHROPIC_API_KEY=your-key npm start
 
 The key stays on the server. The browser only talks to `/api/chat`.
 
+## Choosing where to start
+
+A newly opened text does not drop the student onto its first page. It opens on a list of sections so they can pick the part they want to read and discuss. Contents pages, introductions, licences, notes and similar front and back matter are recognised by their titles (and by being very short before the first real section) and tucked into a collapsed group, and the first real section is marked as the suggested start. The same page is available later from the Contents button in the reader.
+
 ## How the companion behaves
 
 There is one place to talk about the text: the Discuss tab. Its instructions are in [`lib/prompt.js`](lib/prompt.js), in plain English: `QUESTION_INSTRUCTIONS` for an opening and `DISCUSS_INSTRUCTIONS` for every reply.

@@ -70,6 +70,29 @@
   </aside>
 </div>
 
+<!-- Choose where to start -->
+<div id="choose" class="choose" hidden>
+  <header class="bar">
+    <div class="bar-left">
+      <button type="button" id="choose-home" class="brand-link">Bookz</button>
+      <div class="bar-title">
+        <span id="choose-doc-title"></span>
+        <span id="choose-doc-author"></span>
+      </div>
+    </div>
+    <button type="button" id="choose-back" class="btn btn-outline" hidden>Back to reading</button>
+  </header>
+  <main class="choose-main">
+    <h1 id="choose-heading" class="choose-title">Where do you want to start?</h1>
+    <p id="choose-sub" class="choose-sub"></p>
+    <ol id="choose-list" class="choose-list"></ol>
+    <details id="choose-extra" class="choose-extra" hidden>
+      <summary id="choose-extra-label"></summary>
+      <ol id="choose-extra-list" class="choose-list"></ol>
+    </details>
+  </main>
+</div>
+
 <!-- Reader -->
 <div id="reader" class="reader" hidden>
   <header class="bar">
@@ -82,8 +105,9 @@
     </div>
     <div class="bar-right">
       <span id="oa-tag" class="tag" hidden>Open access · public domain</span>
+      <button type="button" id="contents" class="btn btn-outline">Contents</button>
       <button type="button" id="prev" class="btn btn-plain" aria-label="Previous chapter">‹</button>
-      <label class="sr-only" for="chapter">Contents</label>
+      <label class="sr-only" for="chapter">Go to section</label>
       <select id="chapter" class="select"></select>
       <button type="button" id="next" class="btn btn-plain" aria-label="Next chapter">›</button>
       <button type="button" id="export" class="btn btn-solid">Export PDF</button>

@@ -52,7 +52,7 @@ function loadState(id) {
 function saveState() {
   if (!doc) return;
   try {
-    localStorage.setItem(`bookz:state:${doc.id}`, JSON.stringify({ ch: pos.ch, marks, kind, visited, questions, qPrefs }));
+    localStorage.setItem(`bookz:state:${doc.id}`, JSON.stringify({ ch: pos.ch, started, marks, kind, visited, questions, qPrefs }));
   } catch { /* storage full or blocked: state lasts for this visit only */ }
 }
 
@@ -70,6 +70,7 @@ let questions = []; // conversations, newest first: { id, started: 'companion' |
 let qPrefs = { lens: 'mix', level: 'interpret', scope: 'chapter' };
 let qBusy = false;
 let barShownAt = 0;
+let started = false; // the student has chosen where to begin in this text
 
 // ---------- start page ----------
 
@@ -140,12 +141,97 @@ $('open-sample').addEventListener('click', async () => {
   btn.disabled = false;
 });
 
-$('home').addEventListener('click', () => {
+function goHome() {
   hideSelBar();
   $('reader').hidden = true;
+  $('choose').hidden = true;
   $('start').hidden = false;
   refreshRecent();
-});
+}
+$('home').addEventListener('click', goHome);
+$('choose-home').addEventListener('click', goHome);
+
+// ---------- choosing where to start ----------
+
+// Always front or back matter, whatever the text.
+const FRONT_BACK = /^(the )?(table of )?contents?$|title page|copyright|dedication|acknowledge?ments?|epigraph|about th(e|is) (author|book|edition)|^endnotes|^glossary|^index$|bibliography|^references$|further reading|project gutenberg|licen[cs]e|^colophon|^also by/i;
+// Front or back matter in a book. In a short paper or essay these are part of the work itself.
+const FRONT_BACK_BOOK = /^preface|^foreword|^(general |editor's |translator's )?introduction|^a note on|translator|^notes?$|^appendi(x|ces)/i;
+const BOOK_SECTIONS = 8;
+const chapterSize = (c) => c.paragraphs.reduce((n, p) => n + p.length, 0);
+
+/** Which sections are front or back matter, and where a reader would most likely want to begin. */
+function sortSections(d) {
+  const extra = new Set();
+  const book = d.chapters.length >= BOOK_SECTIONS;
+  d.chapters.forEach((c, i) => {
+    const title = c.title.trim();
+    if (FRONT_BACK.test(title) || (book && FRONT_BACK_BOOK.test(title))) extra.add(i);
+  });
+  // Anything short that comes before the first substantial section is front matter too (title pages, epigraphs).
+  const firstReal = d.chapters.findIndex((c, i) => !extra.has(i) && (chapterSize(c) >= 1500 || c.paragraphs.length >= 6));
+  for (let i = 0; i < firstReal; i++) extra.add(i);
+  // A PDF is one page per section. Its pages are all offered; only the start is suggested.
+  if (d.unit === 'page') {
+    extra.clear();
+    return { extra, suggested: Math.max(0, d.chapters.findIndex((c) => chapterSize(c) >= 1200)) };
+  }
+  if (extra.size === d.chapters.length) extra.clear();
+  return { extra, suggested: Math.max(0, d.chapters.findIndex((_, i) => !extra.has(i))) };
+}
+
+function chooserItem(i, n, { suggested, current }) {
+  const c = doc.chapters[i];
+  const count = marks.filter((m) => m.ch === i && m.text).length;
+  return el('li', {},
+    el('button', { type: 'button', class: `choose-item${i === suggested ? ' suggested' : ''}`, onclick: () => startAt(i) },
+      el('span', { class: 'choose-num', 'aria-hidden': 'true', text: n }),
+      el('span', { class: 'choose-text' },
+        el('span', { class: 'choose-name', text: c.title }),
+        el('span', { class: 'choose-snip', text: clip((c.paragraphs[0] || '').replace(/\s+/g, ' '), 110) }),
+      ),
+      el('span', { class: 'choose-meta' },
+        i === current ? el('span', { class: 'choose-flag here', text: 'You are here' }) : i === suggested ? el('span', { class: 'choose-flag', text: 'Suggested start' }) : null,
+        el('span', { text: `${c.paragraphs.length} paragraph${c.paragraphs.length === 1 ? '' : 's'}${count ? ` · ${count} highlight${count === 1 ? '' : 's'}` : ''}` }),
+      ),
+    ),
+  );
+}
+
+function showChooser() {
+  hideSelBar();
+  const { extra, suggested } = sortSections(doc);
+  const state = { suggested: started ? -1 : suggested, current: started ? pos.ch : -1 };
+  const all = doc.chapters.map((_, i) => i);
+  $('choose-doc-title').textContent = doc.title;
+  $('choose-doc-author').textContent = doc.author || '';
+  $('choose-heading').textContent = started ? 'Contents' : 'Where do you want to start?';
+  $('choose-sub').textContent = started
+    ? 'Pick any section to read and discuss.'
+    : extra.size
+      ? 'Pick the part you want to read and discuss. The contents, introductions and other front and back matter are tucked away below.'
+      : 'Pick the part you want to read and discuss. You can change it at any time.';
+  $('choose-back').hidden = !started;
+  $('choose-list').replaceChildren(...all.filter((i) => !extra.has(i)).map((i, n) => chooserItem(i, n + 1, state)));
+  $('choose-extra').hidden = !extra.size;
+  $('choose-extra').open = started && extra.has(pos.ch);
+  $('choose-extra-label').textContent = `Front and back matter (${extra.size})`;
+  $('choose-extra-list').replaceChildren(...all.filter((i) => extra.has(i)).map((i) => chooserItem(i, '·', state)));
+  $('start').hidden = true;
+  $('reader').hidden = true;
+  $('choose').hidden = false;
+  window.scrollTo(0, 0);
+  ($('choose-list').querySelector('.suggested, .choose-item') || $('choose-heading')).focus?.();
+}
+
+function startAt(i) {
+  pos.ch = i;
+  started = true;
+  enterReader();
+  saveState();
+}
+$('choose-back').addEventListener('click', enterReader);
+$('contents').addEventListener('click', showChooser);
 
 // ---------- reader ----------
 
@@ -173,7 +259,15 @@ function openDoc(d) {
   $('doc-author').textContent = d.author || '';
   $('oa-tag').hidden = !d.rights;
   $('chapter').replaceChildren(...d.chapters.map((c, i) => el('option', { value: i, text: clip(c.title, 60) })));
+  started = saved.started ?? saved.ch != null; // texts opened before this screen existed count as started
+  // A new text opens on a page for choosing where to start, so nobody lands on the contents or a preface.
+  if (!started && d.chapters.length > 1) showChooser();
+  else enterReader();
+}
+
+function enterReader() {
   $('start').hidden = true;
+  $('choose').hidden = true;
   $('reader').hidden = false;
   renderChapter();
   renderNotes();
