@@ -595,14 +595,15 @@ $('note-form').addEventListener('submit', (e) => {
 // One place to talk about the text. The companion can open ("Start a conversation") or the
 // student can ("Ask..."). Either way it is the same conversation, held by the same rules.
 
-const REF = /\(?\bch\.?\s*(\d+)(?:\s*,\s*¶\s*(\d+))?\)?/g;
+// A full reference "(ch 3, ¶12)", or a bare "¶12", which is taken to mean the chapter under discussion.
+const REF = /\(?\bch\.?\s*(\d+)(?:\s*,\s*¶\s*(\d+))?\)?|¶\s*(\d+)/g;
 
-function renderReply(text) {
+function renderReply(text, inChapter = pos.ch) {
   const out = [];
   let at = 0;
   for (const m of text.matchAll(REF)) {
-    const ch = Number(m[1]) - 1;
-    const p = m[2] ? Number(m[2]) - 1 : null;
+    const ch = m[3] ? inChapter : Number(m[1]) - 1;
+    const p = m[3] ? Number(m[3]) - 1 : m[2] ? Number(m[2]) - 1 : null;
     if (!doc.chapters[ch] || (p != null && !doc.chapters[ch].paragraphs[p])) continue;
     if (m.index > at) out.push(text.slice(at, m.index));
     out.push(el('button', { type: 'button', class: 'ref', text: placeLabel(ch, p), onclick: () => goTo(ch, p ?? 0) }));
@@ -819,13 +820,13 @@ function talkNode(q, current) {
       ),
       menu,
     ),
-    mine ? null : el('p', { class: 'talk-say' }, ...renderReply([q.where, q.notice].filter(Boolean).join(' '))),
-    mine ? null : el('p', { class: 'talk-ask' }, ...renderReply(q.question)),
+    mine ? null : el('p', { class: 'talk-say' }, ...renderReply([q.where, q.notice].filter(Boolean).join(' '), q.ch)),
+    mine ? null : el('p', { class: 'talk-ask' }, ...renderReply(q.question, q.ch)),
     q.generic ? el('p', { class: 'talk-note', text: 'This is a placeholder that has not read your text. Connect the API key for a conversation about what it actually says.' }) : null,
     ...(q.messages || []).map((m) =>
       m.role === 'user'
         ? el('div', { class: 'msg user' }, m.quote ? el('span', { class: 'q', text: `“${clip(m.quote.text, 120)}”` }) : null, m.text)
-        : el('div', { class: `msg bot${m.error ? ' error' : ''}` }, ...(m.error ? [m.text] : renderReply(m.text))),
+        : el('div', { class: `msg bot${m.error ? ' error' : ''}` }, ...(m.error ? [m.text] : renderReply(m.text, q.ch))),
     ),
     answering.has(q.id) ? el('div', { class: 'msg bot pending', text: 'Thinking…' }) : null,
   );
