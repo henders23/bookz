@@ -68,10 +68,10 @@ function sendError(res, error) {
 
 // Placeholder replies shown until the API key is connected. They cannot see the text.
 const DEMO_TALK = [
-  (ch) => `Which line makes you say that? Have another look at the first paragraph, (ch ${ch}, ¶1), and see whether it still fits.`,
-  () => 'There is a sentence in this passage that seems to pull the other way. See if you can find the one I mean.',
-  (ch) => `Try that against the second paragraph, (ch ${ch}, ¶2). The same idea comes back there in other words.`,
-  () => 'You have got somewhere with this. How would you put what you now think in one sentence of your own? It is worth adding to your notes.',
+  (ch) => `That is an interesting way in. It makes me look again at how the first paragraph sets things up (ch ${ch}, ¶1): the tone there is firmer than what follows, which I had not noticed before you said that.`,
+  () => 'I think there is something in that. What I keep noticing is that the writer sounds a little less certain than the words claim, and I find that more persuasive, not less.',
+  (ch) => `Yes, and the same idea comes back in the second paragraph in other words (ch ${ch}, ¶2). I am not sure it means quite the same thing there. How does it read to you?`,
+  () => 'That feels like a real insight to me: you have put your finger on what the passage is actually worried about. It might be worth adding to your notes while it is fresh.',
 ];
 
 async function chatReply({ doc, position, quote, marks, messages, read } = {}) {
@@ -165,10 +165,10 @@ const Opening = z.object({
 
 // Placeholder openings shown until the API key is connected. They cannot see the text, so they stay general.
 const DEMO_QUESTIONS = [
-  ['It is not obvious who these lines are written for. The wording gives a few clues, and they do not all point the same way.', 'Which words tell you who is being spoken to here?'],
-  ['This paragraph reads as if it is answering an objection, but the objection is never stated.', 'Going by what the paragraph bothers to defend, what do you think the objection is?'],
-  ['The passage states its main point with confidence and gives very little to back it.', 'What would you want to be shown before you accepted it?'],
-  ['The way this passage opens and the way it ends do not quite match.', 'Where would you say it turns?'],
+  ['What strikes me here is the voice. It sounds as if it is addressed to one particular person, and I am not sure that person is the reader.', 'I\'d be curious who you hear being spoken to.'],
+  ['I read this paragraph as more of an argument than it first looks. It seems to be answering an objection that is never stated, which makes me wonder what the writer is worried about.', 'What do you think the unspoken objection might be?'],
+  ['It surprises me how little this passage offers in support of what it says. It seems to rely on the reader already agreeing, and I am not sure I do.', 'I\'d be interested to know whether it carries you along.'],
+  ['The way this passage opens and the way it ends do not quite match, to my ear. The confidence at the start has gone by the last line.', 'How does the ending sound to you?'],
 ];
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 const demoWhere = (doc, ch, p, open) => {
